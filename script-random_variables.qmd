@@ -24,11 +24,12 @@ warning: false
 library(tidyverse)
 library(lme4)
 
+# Run this line to set the working directory to path of the current script
 # setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
 
 ```
 
-Written and spoken Data with long and short passive
+Written and spoken data with long and short passive
 
 ```{r}
 data <- read_csv('../data/data.csv')
@@ -38,32 +39,35 @@ data <- read_csv('../data/data.csv')
 # Introduction
 
 
-Let's first compute the grand mean of the dependent variable: the proportion of passive sentences in the whole data set
+Let's first compute the grand mean of the dependent variable: the proportion of passive sentences in the whole dataset.
 
 ```{r}
-data |> summarise(great_mean=mean(Voix))
+data |> summarise(grand_mean=mean(Voix))
 ```
-We get 0.5, i.e.  50% of passive. This is because the data set is balanced for voice
+We get 0.5, i.e.  50% of passive. This is because the dataset is balanced for voice.
 
-We run a first intercept-only logistic regression
+Let's run a first intercept-only logistic regression:
 ```{r}
 model_intercept <- glm(Voix~1,family = 'binomial',data=data)
 summary(model_intercept)
 ```
 
 
-We transform back the log odds estimate of the logisitc regression to probabilities using the logistic function (plogis)
+We transform back the log odds estimate of the logisitc regression into probabilities using the logistic function (`plogis()`).
 
 ```{r}
+
+coef(model_intercept)
+
 coef(model_intercept) |> plogis()
 
 ```
 
-We get the value of the grand mean: our model just models the fact that there is as many passive as active sentences
+We get the value of the grand mean: our regression just models the fact that there is as many passive as active sentences.
 
 # Random effects
 
-We first create a new variable that combines the lemma of the verbs with their semantic class. This is because we want to distinguish the several uses of the verbs when measuring their individual biases (Thuilier 2012).
+We first create a new variable that combines the lemma of each verb with its semantic class. We do it to distinguish the several uses of verbs when measuring their individual biases (Thuilier 2012).
 
 
 ```{r}
@@ -72,7 +76,7 @@ data <- data |>
 data$verb_sem |> head()
 ```
 
-Those are the verb classes distinguished in LVF (Dubois & Dubois-Charlier 1997)
+The verb classes distinguished in LVF (Dubois & Dubois-Charlier 1997) are the following:
 
 - C: Communication
 - L: Location
@@ -117,7 +121,7 @@ summary(model_random_intercepts)$ngrp
 
 But this is just the variance of the by-verb random intercepts!
 
-Actually, the model fits an intercept for each, which is much more interesting.
+Actually, the model fits an intercept for each verb, which is much more interesting.
 
 We can retrieve these estimates with the `ranef()` function.
 
@@ -157,12 +161,12 @@ verb_intercepts |>
 
 ```
 
-*trouver* (find) is an interesting verb. It has two classes:
+*trouver* (*find*) is an interesting verb. It has two classes:
 
-- Locative (find a place)
-- Psychological (find a solution)
+- Locative (*find a place*)
+- Psychological (*find a solution*)
 
-Each use is associated with a different bias: locative *find* has an active bias, while psychological *find* has a passive bias
+Each use is associated with a different bias: locative *find* has an active bias, while psychological *find* has a passive bias.
 
 ```{r}
 
@@ -178,15 +182,15 @@ data |>
 
 Let's compare two models:
 
-- One with a fixed intercept and by-verb random intercepts (what we had so far)
-- One with an additional main effect for length
+- `model1`: a model with a fixed intercept and by-verb random intercepts (what we had so far)
+- `model2`: a model with an additional main effect for length (length difference of the arguments)
 
 ```{r}
+# We only take long passive because LongRel is not defined for short passive
 longpassive <- data |> filter(!(Construction=='Passif'&Courtlong=='court-clitique'))
 
-
 model1 <- glmer(Voix~1+(1|verb_sem),data=longpassive,family = 'binomial')
-model2 <- glmer(Voix~LongRel+(1|verb_sem),data=longpassive,family = 'binomial')
+model2 <- glmer(Voix~1+LongRel+(1|verb_sem),data=longpassive,family = 'binomial')
 
 summary(model1)
 summary(model2)
@@ -201,18 +205,18 @@ ranef(model2)$verb_sem |> head()
 
 ```
 
-This is because the interpretation of the intercept changes when we add predictors. The intercept is what we get when `LongRel=0`, i.e. when there is no length difference between the arguments. So now, our intercepts for individual verb correspond to the verb bias when the effect of length is neutralized.
+This is because the interpretation of the intercept changes when we add predictors. The intercept is what we get when `LongRel=0`, _i.e._ when there is no length difference between the arguments. So now, our intercepts for individual verbs correspond to the verb bias when the effect of length is neutralized.
 
 
 
 # Nested random effects
 
-So far, we considered the verb with their class. Actually, we can also assume that verb classes form relevant subgroups in our data and we want to account for this variability.
+So far, we treated the verbs and their classes together. But we can also assume that verb classes form relevant subgroups in our data and we want to account for this variability.
 
-Since each class can correspond to several classes, we can use *nested random effect*:
+Since each class can correspond to several verbs, we use *nested random effect*:
 
 - Our model will first fit an intercept for each verb class: `(1|Classe2)`
-- Then it adjusts an intercept for each verb within a class: `(1|Classe2:Lemme)`
+- Then it adjusts an intercept for each verb within a class: `(1|Lemme:Class2)`
 
 
 ```{r}
@@ -222,7 +226,7 @@ summary(model_nested_random_effects)
 ```
 
 
-We correctly got two  groups for random effects:
+We correctly get two  groups for random effects:
 
 ```{r}
 
@@ -246,7 +250,7 @@ ranef(model_nested_random_effects)$Lemme |> head()
 
 ```
 
-It is possible to get the full data frame of random effects with both estimates and standard deviations using `data.frame()`.
+It is possible to get the full data frame of random effects with both estimates and standard deviations using `data.frame()` on top of `ranef()`.
 
 ```{r}
 
@@ -276,4 +280,6 @@ We now see that the most biased classes are:
 - Communication verbs, mostly used in active voice
 - Hit verbs, mostly used in passive voice
 
-This is what I found in the descriptive analysis, but now we see it in the model.
+This is what I showed in the descriptive analysis in my article, but now we see it in the model:
+
+![](classe-sem.png){width="75%"}
