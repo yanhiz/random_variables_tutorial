@@ -23,6 +23,7 @@ warning: false
 
 library(tidyverse)
 library(lme4)
+library(performance) # install.packages("performance")
 
 # Run this line to set the working directory to path of the current script
 # setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
@@ -195,6 +196,7 @@ model2 <- glmer(Voix~1+LongRel+(1|verb_sem),data=longpassive,family = 'binomial'
 summary(model1)
 summary(model2)
 
+
 ```
 
 You can see that the intercepts are now very different. This is the case for random intercepts too:
@@ -207,6 +209,33 @@ ranef(model2)$verb_sem |> head()
 
 This is because the interpretation of the intercept changes when we add predictors. The intercept is what we get when `LongRel=0`, _i.e._ when there is no length difference between the arguments. So now, our intercepts for individual verbs correspond to the verb bias when the effect of length is neutralized.
 
+
+We can look at model performance with and without fixed and random effects with `r2()` from the `performance` package.
+
+- Marginal R² : proportion of explained variance with fixed effects only
+- Conditional R² : proportion of explained variance with both fixed and random effects
+
+```{r}
+
+r2(model1)
+r2(model2)
+
+```
+
+We can also evaluate the contribution of random effects to the fit of the model using a model with fixed effects only.
+
+
+```{r}
+
+model3 <- glm(Voix~1+LongRel,data=longpassive,family = 'binomial')
+
+
+anova(model2,model3)
+
+```
+
+
+Using a random effect for verbs significantly improves the model.
 
 
 # Nested random effects
